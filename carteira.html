@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aporte Inteligente – Carteira de Investimentos</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mu:#667085;--bd:#e3e6eb;--ac:#0f766e;--ac2:#e6f4f2;--bad:#b42318;--ok:#067647}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#171c23;--tx:#e8ebf0;--mu:#98a2b3;--bd:#2a313b;--ac:#2dd4bf;--ac2:#12302d;--bad:#f97066;--ok:#47cd89}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+main{max-width:1000px;margin:auto;padding:20px 16px 60px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 12px}
+.sub{color:var(--mu);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mu);gap:4px}
+input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 9px;width:100%}
+input[type=number]{width:96px}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:9px 14px;background:var(--ac);color:#fff;font-weight:600}
+@media (prefers-color-scheme:dark){button{color:#06201d}}
+button.g{background:var(--ac2);color:var(--ac)}button.x{background:none;color:var(--bad);padding:4px 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.warn{color:var(--bad);font-size:12px;margin-top:6px}.okk{color:var(--ok)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th.l,td.l{text-align:left}th{color:var(--mu);font-weight:600;font-size:12px}
+td input{padding:5px 6px}td input.t{width:90px}td input.n{width:84px}td select{width:auto}
+.tag{display:inline-block;background:var(--ac2);color:var(--ac);border-radius:6px;padding:1px 7px;font-size:12px}
+.big{font-size:22px;font-weight:700}.mu{color:var(--mu);font-size:12px}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+.pies{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+.pie{display:flex;flex-direction:column;align-items:center;gap:12px}.pie svg{width:220px;height:220px}
+.lg{list-style:none;margin:0;padding:0;font-size:13px;width:100%}.lg li{display:flex;align-items:center;gap:8px;padding:2px 0}
+.lg i{width:11px;height:11px;border-radius:3px;flex:none}.lg span{flex:1}.lg b{font-weight:600}
+.bar{height:6px;background:var(--bd);border-radius:3px;overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--ac)}
+</style>
+</head>
+<body>
+<main>
+<h1>Aporte Inteligente</h1>
+<p class="sub">Defina a carteira ideal e descubra onde investir: o ativo mais distante da meta recebe o aporte.</p>
+
+<div class="card"><h2>1. Brasil × Exterior</h2><div id="s1"></div></div>
+<div class="card"><h2>2. Renda fixa × Renda variável</h2><div id="s2" class="grid"></div></div>
+<div class="card"><h2>3. Renda variável: Ações, FIIs e ETFs</h2><div id="s3" class="grid"></div></div>
+
+<div class="card">
+  <h2>4. Ativos e peso de cada um</h2>
+  <p class="mu" style="margin-top:-6px">O peso é a % do ativo dentro da sua classe (ex.: 50% de PETR4 dentro de “Ações Brasil”). Os pesos de cada classe devem somar 100%. Para renda fixa use preço 1 e quantidade = valor em R$ (ativos do exterior sempre em US$).</p>
+  <div class="tw"><table id="at"></table></div>
+  <div id="wn"></div>
+  <div class="row" style="margin-top:12px">
+    <button class="g" onclick="addA()">+ Adicionar ativo</button>
+    <button onclick="sync()">↻ Atualizar cotações</button>
+    <label>Token brapi (opcional)<input id="tk" style="width:200px" placeholder="brapi.dev" onchange="S.token=this.value;save()"></label>
+    <span class="mu" id="st"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>5. Quanto vou aportar?</h2>
+  <div class="row">
+    <label>Valor do aporte (R$)<input type="number" id="ap" style="width:160px" min="0" step="100" onchange="S.ap=+this.value;save();calc()"></label>
+    <button onclick="calc()">Calcular onde investir</button>
+  </div>
+  <div id="res" style="margin-top:14px"></div>
+</div>
+
+<div class="card"><h2>Patrimônio atual</h2><div id="sum"></div></div>
+<div class="card"><h2>Gráficos da carteira</h2>
+  <div class="row" style="margin-bottom:14px"><label>Exibir<select id="pm" style="width:auto" onchange="charts()"><option value="atual">Composição atual</option><option value="meta">Meta desejada</option></select></label></div>
+  <div class="pies"><div class="pie"><b>Por categoria</b><div id="pc"></div></div><div class="pie"><b>Por ativo</b><div id="pa"></div></div></div>
+</div>
+</main>
+
+<script>
+const BRL=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const PC=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+const CN={br:'Brasil',ex:'Exterior'},KN={rf:'Renda fixa',a:'Ações',f:'FIIs / REITs',e:'ETFs'};
+let id=0;const A=(t,c,k,w,q,p)=>({id:++id,t,c,k,w,q,p});
+const def=()=>({geo:{br:60},rf:{br:30,ex:20},cls:{br:{a:50,f:30,e:20},ex:{a:50,f:10,e:40}},fx:5,token:'',ap:1000,
+ assets:[A('TESOURO SELIC','br','rf',100,1000,1),A('PETR4','br','a',50,10,38),A('ITUB4','br','a',50,10,32),A('HGLG11','br','f',100,5,160),A('BOVA11','br','e',100,5,125),
+ A('SGOV','ex','rf',100,2,100),A('AAPL','ex','a',100,1,200),A('O','ex','f',100,2,57),A('VOO','ex','e',100,1,500)]});
+let S;try{S=JSON.parse(localStorage.getItem('cart'))}catch(e){}
+if(!S||!S.assets)S=def();id=Math.max(0,...S.assets.map(a=>a.id));
+const save=()=>{try{localStorage.setItem('cart',JSON.stringify(S))}catch(e){}};
+function set(p,v){const k=p.split('.');let o=S;while(k.length>1)o=o[k.shift()];o[k[0]]=+v||0;save();render()}
+function setA(i,f,v){const a=S.assets.find(x=>x.id==i);a[f]=['t','c','k'].includes(f)?v.toUpperCase&&f=='t'?v.toUpperCase().trim():v:+v||0;save();render()}
+function addA(){S.assets.push(A('NOVO','br','a',0,0,0));save();render()}
+function delA(i){S.assets=S.assets.filter(a=>a.id!=i);save();render()}
+
+const geo=c=>c=='br'?S.geo.br:100-S.geo.br;
+const bt=(c,k)=>k=='rf'?geo(c)*S.rf[c]/100:geo(c)*(100-S.rf[c])/100*S.cls[c][k]/100;
+const tgt=a=>bt(a.c,a.k)*a.w/100;
+const fx=a=>a.c=='ex'?S.fx:1;
+const val=a=>a.q*a.p*fx(a);
+const total=()=>S.assets.reduce((s,a)=>s+val(a),0);
+const num=(p,v,mx)=>`<input type="number" min="0" max="${mx||100}" step="any" value="${v}" onchange="set('${p}',this.value)">`;
+
+function render(){
+ $1.innerHTML=`<div class="row"><label>% Brasil${num('geo.br',S.geo.br)}</label><label>% Exterior<input type="number" disabled value="${100-S.geo.br}"></label>
+ <label>Dólar (R$)${num('fx',S.fx,99)}</label></div>`;
+ $2.innerHTML=['br','ex'].map(c=>`<div><b>${CN[c]}</b> <span class="mu">(${PC(geo(c))} da carteira)</span><div class="row" style="margin-top:8px">
+  <label>% Renda fixa${num('rf.'+c,S.rf[c])}</label><label>% Renda variável<input type="number" disabled value="${100-S.rf[c]}"></label></div></div>`).join('');
+ $3.innerHTML=['br','ex'].map(c=>{const s=S.cls[c].a+S.cls[c].f+S.cls[c].e;return `<div><b>${CN[c]}</b>
+  <div class="row" style="margin-top:8px"><label>% Ações${num('cls.'+c+'.a',S.cls[c].a)}</label><label>% ${c=='br'?'FIIs':'REITs'}${num('cls.'+c+'.f',S.cls[c].f)}</label><label>% ETFs${num('cls.'+c+'.e',S.cls[c].e)}</label></div>
+  ${s!=100?`<div class="warn">Soma ${PC(s)} — deve ser 100%.</div>`:''}</div>`}).join('');
+ const T=total();
+ $at.innerHTML=`<tr><th>Ativo</th><th class="l">País</th><th class="l">Classe</th><th>Peso na classe %</th><th>Qtd</th><th>Preço</th><th>Valor (R$)</th><th>Atual %</th><th>Meta %</th><th></th></tr>`+
+ S.assets.map(a=>`<tr><td><input class="t" value="${a.t}" onchange="setA(${a.id},'t',this.value)"></td>
+ <td class="l"><select onchange="setA(${a.id},'c',this.value)">${['br','ex'].map(c=>`<option value="${c}" ${a.c==c?'selected':''}>${CN[c]}</option>`)}</select></td>
+ <td class="l"><select onchange="setA(${a.id},'k',this.value)">${Object.keys(KN).map(k=>`<option value="${k}" ${a.k==k?'selected':''}>${KN[k]}</option>`)}</select></td>
+ <td><input class="n" type="number" step="any" value="${a.w}" onchange="setA(${a.id},'w',this.value)"></td>
+ <td><input class="n" type="number" step="any" value="${a.q}" onchange="setA(${a.id},'q',this.value)"></td>
+ <td><input class="n" type="number" step="any" value="${a.p}" onchange="setA(${a.id},'p',this.value)"> <span class="mu">${a.c=='ex'?'US$':'R$'}</span></td>
+ <td>${BRL(val(a))}</td><td>${T?PC(val(a)/T*100):'–'}</td><td>${PC(tgt(a))}</td><td><button class="x" onclick="delA(${a.id})">✕</button></td></tr>`).join('');
+ let w='';['br','ex'].forEach(c=>Object.keys(KN).forEach(k=>{const l=S.assets.filter(a=>a.c==c&&a.k==k);const s=l.reduce((x,a)=>x+a.w,0);
+  if(bt(c,k)>0&&s!=100)w+=`<div class="warn">${KN[k]} ${CN[c]}: pesos somam ${PC(s)} (precisam fechar 100%).</div>`}));
+ $wn.innerHTML=w;
+ $tk.value=S.token||'';$ap.value=S.ap;charts();
+ // resumo
+ const grp={};S.assets.forEach(a=>{const key=a.c+a.k;grp[key]=(grp[key]||0)+val(a)});
+ $sum.innerHTML=`<div class="big">${BRL(T)}</div><div class="tw"><table><tr><th>Bloco</th><th>Valor</th><th>Atual %</th><th>Meta %</th></tr>`+
+ ['br','ex'].flatMap(c=>Object.keys(KN).map(k=>`<tr><td>${CN[c]} · ${KN[k]}</td><td>${BRL(grp[c+k]||0)}</td><td>${T?PC((grp[c+k]||0)/T*100):'–'}</td><td>${PC(bt(c,k))}</td></tr>`)).join('')+`</table></div>`;
+}
+
+
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function pie(d){
+ d=d.filter(x=>x.v>0).sort((a,b)=>b.v-a.v);const T=d.reduce((s,x)=>s+x.v,0);
+ if(!(T>0))return '<span class="mu">Sem dados para exibir.</span>';
+ let ang=-Math.PI/2,svg='';const pt=a=>[100+90*Math.cos(a),100+90*Math.sin(a)];
+ d.forEach((x,i)=>{x.c=`hsl(${(i*47)%360} 62% 50%)`;const f=x.v/T;
+  if(f>0.9999){svg+=`<circle cx="100" cy="100" r="90" fill="${x.c}"><title>${esc(x.l)}: 100%</title></circle>`;return}
+  const a2=ang+f*2*Math.PI,[x1,y1]=pt(ang),[x2,y2]=pt(a2);
+  svg+=`<path d="M100 100L${x1} ${y1}A90 90 0 ${f>.5?1:0} 1 ${x2} ${y2}Z" fill="${x.c}" stroke="var(--card)" stroke-width="2"><title>${esc(x.l)}: ${PC(f*100)}</title></path>`;ang=a2});
+ return `<svg viewBox="0 0 200 200" role="img">${svg}</svg><ul class="lg">`+d.map(x=>`<li><i style="background:${x.c}"></i><span>${esc(x.l)}</span><b>${PC(x.v/T*100)}</b></li>`).join('')+'</ul>';
+}
+function charts(){
+ const meta=document.getElementById('pm').value=='meta';
+ const cat=[];['br','ex'].forEach(c=>Object.keys(KN).forEach(k=>{
+  const v=meta?bt(c,k):S.assets.filter(a=>a.c==c&&a.k==k).reduce((s,a)=>s+val(a),0);
+  cat.push({l:`${CN[c]} · ${KN[k]}`,v})}));
+ document.getElementById('pc').innerHTML=pie(cat);
+ document.getElementById('pa').innerHTML=pie(S.assets.map(a=>({l:`${a.t} (${CN[a.c]})`,v:meta?tgt(a):val(a)})));
+}
+
+function calc(){
+ const ap=S.ap,T=total(),NT=T+ap,n=S.assets.length;
+ const v=S.assets.map(val),pr=S.assets.map(a=>a.p*fx(a)),b=Array(n).fill(0);let rem=ap,it=0;
+ while(it++<30000){let bi=-1,bg=-1e18;
+  for(let i=0;i<n;i++){if(pr[i]<=0||pr[i]>rem+1e-9)continue;const g=tgt(S.assets[i])-v[i]/NT*100;if(g>bg){bg=g;bi=i}}
+  if(bi<0||bg<=0)break;v[bi]+=pr[bi];b[bi]++;rem-=pr[bi]}
+ const rows=S.assets.map((a,i)=>({a,i,q:b[i]})).filter(r=>r.q>0);
+ if(!ap){$res.innerHTML='<span class="mu">Informe o valor do aporte.</span>';return}
+ if(!rows.length){$res.innerHTML='<span class="warn">Nenhum ativo está abaixo da meta com preço compatível com o aporte. Revise metas, preços e pesos.</span>';return}
+ $res.innerHTML=`<div class="tw"><table><tr><th>Comprar</th><th>Quantidade</th><th>Custo</th><th>Antes</th><th>Depois</th><th>Meta</th></tr>`+
+ rows.map(r=>`<tr><td><b>${r.a.t}</b> <span class="tag">${CN[r.a.c]} · ${KN[r.a.k]}</span></td><td>${r.q.toLocaleString('pt-BR')}</td><td>${BRL(r.q*pr[r.i])}</td>
+ <td>${PC(val(r.a)/NT*100)}</td><td class="pos">${PC(v[r.i]/NT*100)}</td><td>${PC(tgt(r.a))}</td></tr>`).join('')+`</table></div>
+ <p class="mu">Distribuído: ${BRL(ap-rem)} · Sobra: ${BRL(rem)}. A cada compra, recalcula-se qual ativo está mais distante da meta (meta % − % atual com o aporte incluído).</p>`;
+}
+
+async function sync(){
+ st.textContent='Atualizando…';
+ const base=location.protocol.startsWith('http')?'':'http://localhost:3000';
+ const q=c=>S.assets.filter(a=>a.c==c&&a.k!='rf').map(a=>encodeURIComponent(a.t)).join(',');
+ try{
+  const d=await (await fetch(`${base}/api/quotes?br=${q('br')}&ex=${q('ex')}`)).json();
+  if(d.fx>0)S.fx=d.fx;let ok=0;
+  S.assets.forEach(a=>{const p=d.prices[a.c+':'+a.t];if(a.k!='rf'&&p>0){a.p=p;ok++}});
+  save();render();
+  st.textContent=`${new Date().toLocaleTimeString('pt-BR')} · ${ok} cotações (servidor)`+(d.errors.length?` · falhou: ${d.errors.join(', ')} (edite o preço manualmente)`:'');
+ }catch(e){return syncDirect()}
+}
+async function syncDirect(){
+ st.textContent='Servidor indisponível, tentando direto…';let ok=0,fail=[];
+ try{const r=await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL');S.fx=+(await r.json()).USDBRL.bid}catch(e){fail.push('dólar')}
+ await Promise.all(S.assets.filter(a=>a.k!='rf').map(async a=>{
+  try{let p;
+   if(a.c=='br'){const r=await fetch(`https://brapi.dev/api/quote/${a.t}${S.token?'?token='+S.token:''}`);p=(await r.json()).results[0].regularMarketPrice}
+   else{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${a.t}`);p=(await r.json()).chart.result[0].meta.regularMarketPrice}
+   if(!(p>0))throw 0;a.p=p;ok++}catch(e){fail.push(a.t)}}));
+ save();render();
+ st.textContent=`${new Date().toLocaleTimeString('pt-BR')} · ${ok} cotações atualizadas`+(fail.length?` · falhou: ${fail.join(', ')} (edite o preço manualmente)`:'');
+}
+const $=id=>document.getElementById(id);
+const [$1,$2,$3,$at,$wn,$tk,$ap,$res,$sum,$st]=['s1','s2','s3','at','wn','tk','ap','res','sum','st'].map($);
+render();sync();
+</script>
+</body>
+</html>

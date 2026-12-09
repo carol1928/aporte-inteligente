@@ -1,0 +1,86 @@
+// Servidor de cotações + site. Requer Node 18+ (sem dependências).
+// Uso: node server.js   →  http://localhost:3000
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const PORT = process.env.PORT || 3000;
+const BRAPI_TOKEN = process.env.BRAPI_TOKEN || ''; // opcional (fallback para ativos BR)
+const TTL = 60 * 1000; // cache de 1 minuto
+const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; AporteInteligente/1.0)' };
+const cache = new Map();
+
+async function cached(key, fn) {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const v = await fn();
+  cache.set(key, { t: Date.now(), v });
+  return v;
+}
+
+async function getJSON(url) {
+  const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+async function yahoo(symbol) {
+  const d = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`);
+  const p = d.chart.result[0].meta.regularMarketPrice;
+  if (!(p > 0)) throw new Error('sem preço');
+  return p;
+}
+
+async function brapi(ticker) {
+  const d = await getJSON(`https://brapi.dev/api/quote/${encodeURIComponent(ticker)}${BRAPI_TOKEN ? '?token=' + BRAPI_TOKEN : ''}`);
+  const p = d.results[0].regularMarketPrice;
+  if (!(p > 0)) throw new Error('sem preço');
+  return p;
+}
+
+const priceBR = (t) => cached('br:' + t, async () => {
+  try { return await yahoo(t + '.SA'); } catch (e) { return brapi(t); }
+});
+const priceEX = (t) => cached('ex:' + t, () => yahoo(t));
+const getFx = () => cached('fx', async () => {
+  try {
+    const d = await getJSON('https://economia.awesomeapi.com.br/json/last/USD-BRL');
+    return +d.USDBRL.bid;
+  } catch (e) { return yahoo('USDBRL=X'); }
+});
+
+async function quotes(url) {
+  const list = (k) => (url.searchParams.get(k) || '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean).slice(0, 60);
+  const jobs = [
+    ...list('br').map((t) => ['br:' + t, () => priceBR(t)]),
+    ...list('ex').map((t) => ['ex:' + t, () => priceEX(t)]),
+  ];
+  const out = { fx: 0, prices: {}, errors: [], updatedAt: new Date().toISOString() };
+  const [fx, ...res] = await Promise.allSettled([getFx(), ...jobs.map(([, f]) => f())]);
+  if (fx.status === 'fulfilled') out.fx = fx.value; else out.errors.push('dólar');
+  res.forEach((r, i) => {
+    const key = jobs[i][0];
+    if (r.status === 'fulfilled') out.prices[key] = r.value; else out.errors.push(key.split(':')[1]);
+  });
+  return out;
+}
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  if (url.pathname === '/api/quotes') {
+    try {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(await quotes(url)));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: String(e) }));
+    }
+    return;
+  }
+  if (url.pathname === '/' || url.pathname === '/index.html') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return fs.createReadStream(path.join(__dirname, 'carteira.html')).pipe(res);
+  }
+  res.writeHead(404); res.end('Not found');
+}).listen(PORT, () => console.log(`Aporte Inteligente rodando em http://localhost:${PORT}`));
