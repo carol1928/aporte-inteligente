@@ -165,14 +165,15 @@ async function sync(){
  const base=location.protocol.startsWith('http')?'':'http://localhost:3000';
  const q=c=>S.assets.filter(a=>a.c==c&&a.k!='rf').map(a=>encodeURIComponent(a.t)).join(',');
  try{
-  const d=await (await fetch(`${base}/api/quotes?br=${q('br')}&ex=${q('ex')}`)).json();
+  const resp=await fetch(`${base}/api/quotes?br=${q('br')}&ex=${q('ex')}`);
+  const d=await resp.json();if(!d.prices)throw new Error(d.error||'resposta inválida');
   if(d.fx>0)S.fx=d.fx;let ok=0;
   S.assets.forEach(a=>{const p=d.prices[a.c+':'+a.t];if(a.k!='rf'&&p>0){a.p=p;ok++}});
   save();render();
   st.textContent=`${new Date().toLocaleTimeString('pt-BR')} · ${ok} cotações (servidor)`+(d.errors.length?` · falhou: ${d.errors.join(', ')} (edite o preço manualmente)`:'');
- }catch(e){return syncDirect()}
+ }catch(e){return syncDirect(e)}
 }
-async function syncDirect(){
+async function syncDirect(srvErr){
  st.textContent='Servidor indisponível, tentando direto…';let ok=0,fail=[];
  try{const r=await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL');S.fx=+(await r.json()).USDBRL.bid}catch(e){fail.push('dólar')}
  await Promise.all(S.assets.filter(a=>a.k!='rf').map(async a=>{
@@ -181,7 +182,7 @@ async function syncDirect(){
    else{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${a.t}`);p=(await r.json()).chart.result[0].meta.regularMarketPrice}
    if(!(p>0))throw 0;a.p=p;ok++}catch(e){fail.push(a.t)}}));
  save();render();
- st.textContent=`${new Date().toLocaleTimeString('pt-BR')} · ${ok} cotações atualizadas`+(fail.length?` · falhou: ${fail.join(', ')} (edite o preço manualmente)`:'');
+ st.textContent=`${new Date().toLocaleTimeString('pt-BR')} · ${ok} cotações atualizadas (SEM servidor: ${srvErr?srvErr.message:'indisponível'})`+(fail.length?` · falhou: ${fail.join(', ')} (edite o preço manualmente)`:'');
 }
 const $=id=>document.getElementById(id);
 const [$1,$2,$3,$at,$wn,$tk,$ap,$res,$sum,$st]=['s1','s2','s3','at','wn','tk','ap','res','sum','st'].map($);
