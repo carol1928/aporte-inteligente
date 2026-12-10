@@ -61,10 +61,16 @@ const priceEX = (t) => cached('ex:' + t, async () => {
   try { return await yahoo(t); } catch (e) { return stooq(t); }
 });
 const getFx = () => cached('fx', async () => {
-  try {
-    const d = await getJSON('https://economia.awesomeapi.com.br/json/last/USD-BRL');
-    return +d.USDBRL.bid;
-  } catch (e) { return yahoo('USDBRL=X'); }
+  const fontes = [
+    async () => +(await getJSON('https://api.frankfurter.app/latest?from=USD&to=BRL')).rates.BRL,
+    async () => +(await getJSON('https://open.er-api.com/v6/latest/USD')).rates.BRL,
+    async () => +(await getJSON('https://economia.awesomeapi.com.br/json/last/USD-BRL')).USDBRL.bid,
+    () => yahoo('USDBRL=X'),
+  ];
+  for (const f of fontes) {
+    try { const v = await f(); if (v > 0) return v; } catch (e) { /* tenta a próxima */ }
+  }
+  throw new Error('sem cotação do dólar');
 });
 
 async function quotes(url) {
