@@ -5,7 +5,8 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
-const BRAPI_TOKEN = process.env.BRAPI_TOKEN || ''; // opcional (fallback para ativos BR)
+const BRAPI_TOKEN = process.env.BRAPI_TOKEN || ''; // opcional: fonte principal dos ativos BR
+const FINNHUB_TOKEN = process.env.FINNHUB_TOKEN || ''; // opcional: fonte principal dos ativos dos EUA
 const TTL = 60 * 1000; // cache de 1 minuto
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; AporteInteligente/1.0)' };
 const cache = new Map();
@@ -57,7 +58,14 @@ const priceBR = (t) => cached('br:' + t, async () => {
   if (BRAPI_TOKEN) { try { return await brapi(t); } catch (e) { return yahoo(t + '.SA'); } }
   try { return await yahoo(t + '.SA'); } catch (e) { return brapi(t); }
 });
+async function finnhub(t) {
+  const d = await getJSON(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(t)}&token=${FINNHUB_TOKEN}`);
+  if (!(d.c > 0)) throw new Error('sem preço');
+  return d.c;
+}
+
 const priceEX = (t) => cached('ex:' + t, async () => {
+  if (FINNHUB_TOKEN) { try { return await finnhub(t); } catch (e) { /* tenta as outras */ } }
   try { return await yahoo(t); } catch (e) { return stooq(t); }
 });
 const getFx = () => cached('fx', async () => {
